@@ -1,0 +1,11 @@
+{
+  "name": "webview-image-longpress",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mini Program web-view image long-press menu guard demo: native <img> vs pointer-events + contextmenu guard, testable in WeChat.",
+  "license": "MIT",
+  "scripts": {
+    "build": "rm -rf dist && cp -R src dist"
+  }
+}

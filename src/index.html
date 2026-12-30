@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>微信长按图片菜单守卫测试 · webview-image-longpress</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --line: #e3e6eb;
+    --text: #1c2430;
+    --sub: #667085;
+    --primary: #1a73e8;
+    --primary-bg: #e8f0fe;
+    --ok: #16803c;
+    --ok-bg: #eaf7ef;
+    --bad: #c62828;
+    --bad-bg: #fdecec;
+    --warn: #b26a00;
+    --warn-bg: #fff5e5;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px 14px 40px; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  .lead { color: var(--sub); font-size: 12px; margin: 0 0 14px; }
+  .lead b { color: var(--text); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; }
+  .card h2 > span:first-child { min-width: 0; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+  .badge.ok { color: var(--ok); background: var(--ok-bg); }
+  .badge.bad { color: var(--bad); background: var(--bad-bg); }
+  .badge.warn { color: var(--warn); background: var(--warn-bg); }
+  .badge.info { color: var(--primary); background: var(--primary-bg); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td, th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--sub); font-weight: 500; }
+  td:first-child { color: var(--sub); width: 96px; white-space: nowrap; }
+  td.mono { font-family: var(--mono); font-size: 11px; word-break: break-all; }
+  .hint { font-size: 12px; color: var(--sub); margin: 8px 0 0; }
+  .hint b { color: var(--text); }
+  .shot { margin: 0; }
+  .shot img { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+  .test-card.guarded { border-color: #bfe3cb; }
+  .guarded-box {
+    position: relative; border-radius: 10px; overflow: hidden;
+    border: 1px dashed #86c79b; background: #f2faf4;
+  }
+  /* 守卫组：与 @jswork/react-questkit 全局修复同款 CSS，作用域收在 .guarded-box 内做对照 */
+  .guarded-box img {
+    display: block; width: 100%;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    pointer-events: none;
+  }
+  .hit-tag {
+    position: absolute; right: 8px; top: 8px; pointer-events: none;
+    font-size: 10px; color: var(--ok); background: rgba(255,255,255,.92);
+    border: 1px solid #bfe3cb; border-radius: 999px; padding: 2px 8px;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  button {
+    font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+    cursor: pointer;
+  }
+  button:active { opacity: .65; }
+  button.mini { font-size: 11px; padding: 3px 10px; border-radius: 999px; }
+  .click-count { font-size: 12px; color: var(--sub); }
+  .click-count b { color: var(--ok); font-family: var(--mono); }
+  .log {
+    background: #111827; color: #e5e7eb; border-radius: 8px; padding: 10px;
+    font: 11px/1.7 var(--mono); height: 190px; overflow-y: auto;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  .log .lv-block { color: #6ee7b7; }
+  .log .lv-menu { color: #fca5a5; }
+  .log .lv-click { color: #93c5fd; }
+  .log .lv-info { color: #9ca3af; }
+  details { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 8px; background: #fafbfc; }
+  details:first-of-type { margin-top: 0; }
+  summary { font-size: 12px; font-weight: 600; cursor: pointer; }
+  pre {
+    margin: 8px 0 0; padding: 10px; border-radius: 8px; background: #0f172a; color: #dbe4f0;
+    font: 11px/1.65 var(--mono); overflow-x: auto; white-space: pre;
+  }
+  code { font-family: var(--mono); }
+  .links { margin: 0; padding-left: 18px; font-size: 12px; }
+  .links li { margin: 6px 0; }
+  a { color: var(--primary); text-decoration: none; word-break: break-all; }
+  a:active { text-decoration: underline; }
+  .foot { text-align: center; color: #98a2b3; font-size: 11px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>微信长按图片菜单守卫测试</h1>
+  <p class="lead">在<b>微信</b>中打开本页（聊天链接 / 扫一扫），分别长按下方两张图片对比：第 2 组是原生 <code>&lt;img&gt;</code>，第 3 组应用了与 <code>@jswork/react-questkit</code> 一致的全局守卫。微信内置浏览器与小程序 <code>web-view</code> 同为 WKWebView / X5 内核，长按图片菜单行为一致。</p>
+
+  <div class="card">
+    <h2><span>1. 运行环境识别</span><span id="envBadge" class="badge warn">检测中</span></h2>
+    <table>
+      <tbody id="envBody"></tbody>
+    </table>
+    <p class="hint mono" id="uaText" style="margin-top:8px"></p>
+  </div>
+
+  <div class="card test-card">
+    <h2>
+      <span>2. 对照组：普通图片</span>
+      <span class="badge bad">未处理 · 应弹菜单</span>
+    </h2>
+    <figure class="shot">
+      <img id="normalImg" src="assets/sample-normal.png" alt="普通图片，未做长按菜单处理">
+    </figure>
+    <p class="hint">长按此图，预期弹出微信原生菜单：<b>转发给朋友 / 收藏 / 保存图片 / 搜一搜</b>。</p>
+  </div>
+
+  <div class="card test-card guarded">
+    <h2>
+      <span>3. 处理组：CSS + JS 双保险</span>
+      <span class="badge ok">已守卫 · 不应弹菜单</span>
+    </h2>
+    <div class="guarded-box" id="guardedBox">
+      <span class="hit-tag">长按命中层：.guarded-box</span>
+      <img id="guardedImg" src="assets/sample-guarded.png" alt="已应用长按菜单守卫的图片">
+    </div>
+    <p class="hint">长按此图，预期<b>不</b>弹出微信菜单；<code>pointer-events:none</code> 后触摸会落到外层容器，点击不会被阻断。</p>
+    <div class="row">
+      <button id="guardedClickBtn" type="button">模拟点击图片区域</button>
+      <span class="click-count">容器 click 次数：<b id="clickCount">0</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span>4. 事件日志（真机排查用）</span>
+      <span class="row" style="gap:6px;margin:0">
+        <button class="mini" id="copyLog" type="button">复制日志</button>
+        <button class="mini" id="clearLog" type="button">清空</button>
+      </span>
+    </h2>
+    <div class="log" id="log"></div>
+    <p class="hint">若 <code>pointer-events:none</code> 生效，处理组 <code>touchstart / contextmenu</code> 的 target 会是外层 <code>div.guarded-box</code> 而不是 <code>img</code>——长按命中已被转移，微信不会再按图片弹菜单。</p>
+  </div>
+
+  <div class="card">
+    <h2><span>5. 接入方案（双保险）</span></h2>
+
+    <details open>
+      <summary>CSS：关闭 iOS callout + 转移触摸命中（主防线）</summary>
+      <pre><code>/* 作用域限定在题目根节点，避免污染宿主页面 */
+[data-component='react-questkit'] img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  /* 关键：图片不参与命中测试，长按目标变成父容器，
+     iOS WKWebView 与多数安卓 X5 不再识别为可保存图片 */
+  pointer-events: none;
+}</code></pre>
+    </details>
+
+    <details>
+      <summary>JS：安卓 X5 无视 pointer-events 时，拦截 contextmenu</summary>
+      <pre><code>// X5 官方文档给出的前端禁用长按菜单方式：取消 contextmenu 默认行为。
+// 只拦题目根内的图片 / 视频，文本与 input/textarea 的长按菜单不受影响。
+root.addEventListener('contextmenu', (event) => {
+  const { target } = event;
+  if (
+    (target instanceof HTMLImageElement ||
+      target instanceof HTMLVideoElement) &&
+    root.contains(target)
+  ) {
+    event.preventDefault();
+  }
+}, true); // 捕获阶段，尽量早于内核菜单判定</code></pre>
+    </details>
+
+    <p class="hint">
+      <b>原理与局限：</b>微信小程序 <code>web-view</code> 组件没有关闭长按菜单的属性，微信 JSSDK 也没有对应接口，只能在 H5 / 库侧绕行。
+      CSS 方案在 iOS 与主流安卓微信上有效；个别旧版 X5 若仍弹菜单，终极手段是把图片改为 <code>background-image</code> 或在图片上覆盖透明层（本页未使用，因会影响图片语义与点击）。
+      视频本体不建议加 <code>pointer-events:none</code>，只关 <code>-webkit-touch-callout</code>，由 JS 兜底。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2><span>参考资料</span></h2>
+    <ul class="links">
+      <li><a href="https://developers.weixin.qq.com/miniprogram/dev/component/web-view.html" target="_blank" rel="noopener">微信小程序 web-view 组件文档（无禁用长按菜单属性）</a></li>
+      <li><a href="https://x5.tencent.com/docs.html?indator=ComplianceGuide4" target="_blank" rel="noopener">腾讯 X5 内核文档：contextmenu 与长按菜单</a></li>
+      <li><a href="https://github.com/aric-material/webview-video-fullscreen" target="_blank" rel="noopener">同组织 demo：webview-video-fullscreen</a></li>
+      <li><a href="https://github.com/aric-material/img-preview" target="_blank" rel="noopener">同组织 demo：img-preview</a></li>
+    </ul>
+  </div>
+
+  <div class="foot">aric-material · MIT · GitHub Pages 静态部署</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- 环境识别 ---------------- */
+  var ua = navigator.userAgent || '';
+  var isWeChat = /MicroMessenger/i.test(ua);
+  var isMiniProgram = window.__wxjs_environment === 'miniprogram' || /miniProgram/i.test(ua);
+  var isIOS = /iPhone|iPad|iPod/i.test(ua);
+  var isAndroid = /Android/i.test(ua);
+  var mmMatch = ua.match(/MicroMessenger\/([\d.]+)/i);
+  var osText = isIOS ? 'iOS' : (isAndroid ? 'Android' : '其他 / 桌面');
+  if (isIOS) {
+    var iosMatch = ua.match(/(?:iPhone OS|CPU OS) ([\d_]+)/i);
+    if (iosMatch) osText += ' ' + iosMatch[1].replace(/_/g, '.');
+  } else if (isAndroid) {
+    var andMatch = ua.match(/Android ([\d.]+)/i);
+    if (andMatch) osText += ' ' + andMatch[1];
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  var envRows = [
+    ['微信客户端', isWeChat ? '是' + (mmMatch ? '（' + mmMatch[1] + '）' : '') : '否'],
+    ['小程序 web-view', isMiniProgram ? '是（__wxjs_environment=miniprogram 或 UA 含 miniProgram）' : '否'],
+    ['操作系统', osText],
+    ['视口 / DPR', window.innerWidth + ' × ' + window.innerHeight + '，DPR ' + (window.devicePixelRatio || 1)],
+    ['wx.miniProgram 桥', window.wx && window.wx.miniProgram ? '存在' : '不存在'],
+    ['页面地址', location.href]
+  ];
+  document.getElementById('envBody').innerHTML = envRows.map(function (row) {
+    return '<tr><td>' + esc(row[0]) + '</td><td class="mono">' + esc(row[1]) + '</td></tr>';
+  }).join('');
+  document.getElementById('uaText').textContent = 'UA：' + ua;
+
+  var badge = document.getElementById('envBadge');
+  if (isMiniProgram) {
+    badge.textContent = '小程序 web-view';
+    badge.className = 'badge info';
+  } else if (isWeChat) {
+    badge.textContent = '微信内置浏览器';
+    badge.className = 'badge ok';
+  } else {
+    badge.textContent = '普通浏览器（微信外无法验证菜单）';
+    badge.className = 'badge warn';
+  }
+
+  /* ---------------- 事件日志 ---------------- */
+  var logEl = document.getElementById('log');
+  var logs = [];
+  var MAX_LOGS = 40;
+
+  function timestamp() {
+    var d = new Date();
+    function p2(n) { return String(n).padStart(2, '0'); }
+    return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) +
+      '.' + String(d.getMilliseconds()).padStart(3, '0');
+  }
+
+  function addLog(level, message) {
+    var line = '[' + timestamp() + '] ' + message;
+    logs.push({ level: level, text: line });
+    if (logs.length > MAX_LOGS) logs.shift();
+    logEl.innerHTML = logs.map(function (item) {
+      return '<span class="lv-' + item.level + '">' + esc(item.text) + '</span>';
+    }).join('\n');
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function describeTarget(target) {
+    if (!target || target.nodeType !== 1) return String(target);
+    var tag = target.tagName.toLowerCase();
+    var id = target.id ? '#' + target.id : '';
+    var cls = (typeof target.className === 'string' && target.className.trim())
+      ? '.' + target.className.trim().split(/\s+/).join('.')
+      : '';
+    return tag + id + cls;
+  }
+
+  /* 触摸开始：即使菜单被抑制，也能看到长按的命中目标（pointer-events 生效时是父容器） */
+  document.addEventListener('touchstart', function (event) {
+    var t = event.target;
+    if (t && t.nodeType === 1) {
+      addLog('info', 'touchstart target=' + describeTarget(t) +
+        (t.tagName === 'IMG' ? ' [img]' : ''));
+    }
+  }, { capture: true, passive: true });
+
+  /* 长按菜单：对照组放行；处理组内的媒体在捕获阶段取消默认行为（安卓 X5 兜底） */
+  document.addEventListener('contextmenu', function (event) {
+    var target = event.target;
+    var isMedia = target instanceof HTMLImageElement || target instanceof HTMLVideoElement;
+    var inGuarded = target && target.closest && target.closest('.guarded-box');
+
+    if (isMedia && inGuarded) {
+      event.preventDefault();
+      addLog('block', 'contextmenu 已 preventDefault（守卫组媒体）target=' + describeTarget(target));
+    } else if (inGuarded) {
+      addLog('block', 'contextmenu 命中守卫容器（非媒体，无需拦截）target=' + describeTarget(target) +
+        ' defaultPrevented=' + event.defaultPrevented);
+    } else {
+      addLog('menu', 'contextmenu 放行（对照组 / 其他）target=' + describeTarget(target) +
+        ' defaultPrevented=' + event.defaultPrevented);
+    }
+  }, true);
+
+  /* 处理组点击计数：证明 pointer-events:none 没有阻断容器交互 */
+  var clickCount = 0;
+  var clickCountEl = document.getElementById('clickCount');
+  var guardedBox = document.getElementById('guardedBox');
+  guardedBox.addEventListener('click', function (event) {
+    clickCount += 1;
+    clickCountEl.textContent = String(clickCount);
+    addLog('click', '守卫组容器收到 click，target=' + describeTarget(event.target) + '（点击未被阻断）');
+  });
+  document.getElementById('guardedClickBtn').addEventListener('click', function () {
+    guardedBox.click();
+  });
+
+  /* 复制 / 清空日志 */
+  function logPlainText() {
+    return logs.map(function (item) { return item.text; }).join('\n');
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    addLog(ok ? 'info' : 'menu', ok ? '日志已复制到剪贴板' : '复制失败，请长按日志区域手动选择');
+  }
+  document.getElementById('copyLog').addEventListener('click', function () {
+    var text = logPlainText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        addLog('info', '日志已复制到剪贴板');
+      }).catch(function () { fallbackCopy(text); });
+    } else {
+      fallbackCopy(text);
+    }
+  });
+  document.getElementById('clearLog').addEventListener('click', function () {
+    logs = [];
+    logEl.innerHTML = '';
+  });
+
+  addLog('info', '页面就绪：请在微信中分别长按第 2、3 组图片进行对比。');
+})();
+</script>
+</body>
+</html>
