@@ -32,6 +32,8 @@ jobs:
         run: |
           set -e
           test -f dist/index.html
+          test -f dist/questkit-before.html
+          test -f dist/questkit-after.html
           test -f dist/assets/sample-normal.png
           test -f dist/assets/sample-guarded.png
           echo "build ok: $(find dist -type f | wc -l) files"

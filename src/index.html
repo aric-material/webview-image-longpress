@@ -97,6 +97,20 @@
   code { font-family: var(--mono); }
   .links { margin: 0; padding-left: 18px; font-size: 12px; }
   .links li { margin: 6px 0; }
+  .card.entry { border-color: #bfd7fb; background: linear-gradient(180deg, #f5f9ff, #ffffff); }
+  .demo-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .demo-links a {
+    display: inline-flex; flex-direction: column; gap: 2px; min-width: 170px; flex: 1;
+    padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); text-decoration: none;
+  }
+  .demo-links a:active { opacity: .7; }
+  .demo-links a strong { font-size: 13px; }
+  .demo-links a span { font-size: 11px; color: var(--sub); }
+  .demo-links a.after { border-color: #bfe3cb; }
+  .demo-links a.after strong { color: var(--ok); }
+  .demo-links a.before { border-color: #f3c5c5; }
+  .demo-links a.before strong { color: var(--bad); }
   a { color: var(--primary); text-decoration: none; word-break: break-all; }
   a:active { text-decoration: underline; }
   .foot { text-align: center; color: #98a2b3; font-size: 11px; margin-top: 18px; }
@@ -106,6 +120,15 @@
 <div class="wrap">
   <h1>微信长按图片菜单守卫测试</h1>
   <p class="lead">在<b>微信</b>中打开本页（聊天链接 / 扫一扫），分别长按下方两张图片对比：第 2 组是原生 <code>&lt;img&gt;</code>，第 3 组应用了与 <code>@jswork/react-questkit</code> 一致的全局守卫。微信内置浏览器与小程序 <code>web-view</code> 同为 WKWebView / X5 内核，长按图片菜单行为一致。</p>
+
+  <div class="card entry">
+    <h2><span>完整答题场景 A/B 对照</span><span class="badge info">react-questkit · 独立单文件</span></h2>
+    <p class="hint" style="margin:0">两个独立页面仅差「CSS 守卫 + 捕获阶段 contextmenu 拦截」，其余完全一致：内嵌题干图、选项图、视频、文本与填空输入，模拟真实答题交互，并附样式自检、contextmenu 事件日志与模拟派发探针。适合直接放进小程序 <code>web-view</code> 做真机 A/B 验证。</p>
+    <div class="demo-links">
+      <a class="before" href="questkit-before.html"><strong>A · 未处理基线 →</strong><span>原生 img / video，长按弹出微信菜单</span></a>
+      <a class="after" href="questkit-after.html"><strong>B · 已处理版 →</strong><span>commit a4028dd 双保险，保留文本与输入菜单</span></a>
+    </div>
+  </div>
 
   <div class="card">
     <h2><span>1. 运行环境识别</span><span id="envBadge" class="badge warn">检测中</span></h2>

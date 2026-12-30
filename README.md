@@ -21,6 +21,17 @@
 4. **事件日志**：记录 `touchstart` / `contextmenu` / `click` 的目标元素与 `defaultPrevented`，支持一键复制，便于真机排查。
 5. **接入代码**：页面内可直接展开复制 CSS 与 JS 片段。
 
+## 完整答题场景 A/B 对照页
+
+基于 `@jswork/react-questkit` commit `a4028dd`（`fix(media): suppress WeChat long-press menu on quest media`）制作的两个**独立单文件**页面，除守卫逻辑外内容完全一致，适合直接放进小程序 `web-view` 做真机 A/B 对比：
+
+| 页面 | 地址 | 说明 |
+| --- | --- | --- |
+| A · 未处理基线 | `https://aric-material.github.io/webview-image-longpress/questkit-before.html` | 原生 `<img>` / `<video>`，长按弹出微信原生菜单 |
+| B · 已处理版 | `https://aric-material.github.io/webview-image-longpress/questkit-after.html` | 作用域内 `img/video` 关闭 `-webkit-touch-callout` 与 `user-select`，`img` 另加 `pointer-events:none`，根容器捕获阶段仅对 `IMG`/`VIDEO` 执行 `preventDefault()` |
+
+两页均内嵌 PNG 图片与 MP4 视频（无外链资源），包含题干配图、带图选项（点击绑在父容器上，用于验证 `pointer-events:none` 不阻断点选）、视频、可选中文本与填空输入框，并附带生效样式自检、`contextmenu` 事件探针（显示 `target` 与 `defaultPrevented`）、模拟派发按钮和视频换源入口。文本与输入框的长按菜单在两版中均保留。
+
 ## 方案说明
 
 微信小程序 `web-view` 组件**没有**关闭长按图片菜单的属性，微信 JSSDK 也没有对应接口，只能在 H5 / 库侧绕行：
